@@ -37,3 +37,20 @@ export const currentStats = {
   monthlyExpenses: 3200.00,
   balanceChange: '+18%',
 };
+
+export interface Transaction {
+  id: string;
+  description: string;
+  amount: number;
+  date: string;
+  category: 'Ruoka' | 'Liikkuminen' | 'Asuminen' | 'Viihtyvyys' | 'Tulo' | 'Säästöt';
+  type: 'income' | 'expense';
+}
+
+export const recentTransactions: Transaction[] = [
+  { id: '1', description: 'K-Citymarket', amount: -124.50, date: '2024-03-15', category: 'Ruoka', type: 'expense' },
+  { id: '2', description: 'Palkka', amount: 3200.00, date: '2024-03-14', category: 'Tulo', type: 'income' },
+  { id: '3', description: 'Netflix', amount: -14.99, date: '2024-03-12', category: 'Viihtyvyys', type: 'expense' },
+  { id: '4', description: 'ABC Bensa', amount: -65.00, date: '2024-03-10', category: 'Liikkuminen', type: 'expense' },
+  { id: '5', description: 'Vuokra', amount: -850.00, date: '2024-03-01', category: 'Asuminen', type: 'expense' },
+];

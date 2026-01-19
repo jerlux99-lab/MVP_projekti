@@ -6,10 +6,13 @@ import {
 } from 'recharts';
 import { Wallet, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 
-// Importoidaan omat moduulit
-import { historyData, expenseCategories, currentStats } from './mockData';
+// --- IMPORTIT ---
+// Tuodaan data ja uudet komponentit
+import { historyData, expenseCategories, currentStats, recentTransactions } from './mockData';
 import { StatCard } from './components/StatCard';
+import { TransactionList } from './components/TransactionList';
 
+// Apufunktio valuutan muotoiluun
 const formatCurrency = (value: number) => 
   new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' }).format(value);
 
@@ -18,7 +21,7 @@ const App: React.FC = () => {
     <div className="min-h-screen bg-gray-50/50 p-6 font-sans text-slate-800">
       <div className="max-w-7xl mx-auto space-y-8">
         
-        {/* Header */}
+        {/* --- HEADER --- */}
         <header className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">Smart Finance</h1>
@@ -31,7 +34,7 @@ const App: React.FC = () => {
           </button>
         </header>
 
-        {/* KPI Cards - Refaktoroitu */}
+        {/* --- KPI CARDS (Ylärivin kortit) --- */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <StatCard
             label="Kokonaissaldo"
@@ -54,10 +57,10 @@ const App: React.FC = () => {
           />
         </div>
 
-        {/* Charts Section */}
+        {/* --- CHARTS (Graafit) --- */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          {/* Viivakaavio */}
+          {/* Viivakaavio: Saldon kehitys */}
           <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
             <h3 className="text-lg font-bold text-slate-800 mb-6">Saldon kehitys</h3>
             <div className="h-[300px] w-full">
@@ -94,7 +97,7 @@ const App: React.FC = () => {
             </div>
           </div>
 
-          {/* Piirakkakaavio */}
+          {/* Piirakkakaavio: Kulutusjakauma */}
           <div className="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
             <h3 className="text-lg font-bold text-slate-800 mb-6">Kulutusjakauma</h3>
             <div className="h-[300px] w-full relative">
@@ -127,8 +130,13 @@ const App: React.FC = () => {
               </div>
             </div>
           </div>
-
         </div>
+
+        {/* --- TRANSACTION LIST (Uusi osio) --- */}
+        <div className="grid grid-cols-1">
+            <TransactionList transactions={recentTransactions} />
+        </div>
+
       </div>
     </div>
   );
