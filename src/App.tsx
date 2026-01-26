@@ -1,143 +1,159 @@
 // src/App.tsx
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart, Pie, Cell 
 } from 'recharts';
-import { Wallet, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { Wallet, ArrowUpCircle, ArrowDownCircle, Plus } from 'lucide-react';
 
-// --- IMPORTIT ---
-// Tuodaan data ja uudet komponentit
-import { historyData, expenseCategories, currentStats, recentTransactions } from './mockData';
+import { historyData, expenseCategories, recentTransactions, Transaction } from './mockData';
 import { StatCard } from './components/StatCard';
 import { TransactionList } from './components/TransactionList';
+import { AddTransactionModal } from './components/AddTransactionModal';
 
-// Apufunktio valuutan muotoiluun
 const formatCurrency = (value: number) => 
   new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' }).format(value);
 
 const App: React.FC = () => {
+  // STATE: Hallitaan transaktioita ja modaalin näkyvyyttä
+  const [transactions, setTransactions] = useState<Transaction[]>(recentTransactions);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // LOGIIKKA: Lasketaan KPI-luvut dynaamisesti aina kun transaktiot muuttuvat
+  const stats = useMemo(() => {
+    const income = transactions
+      .filter(t => t.type === 'income')
+      .reduce((sum, t) => sum + t.amount, 0);
+      
+    const expenses = transactions
+      .filter(t => t.type === 'expense')
+      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+
+    // Oletetaan pohjasaldoksi mockDatan arvo ja lisätään siihen muutokset
+    // Oikeassa appissa tämä tulisi tietokannasta
+    const baseBalance = 14500; 
+    const currentBalance = baseBalance + income - expenses;
+
+    return {
+      balance: currentBalance,
+      income,
+      expenses
+    };
+  }, [transactions]);
+
+  // HANDLER: Uuden tapahtuman lisääminen
+  const handleAddTransaction = (newTx: Omit<Transaction, 'id' | 'date'>) => {
+    const transaction: Transaction = {
+      ...newTx,
+      id: Math.random().toString(36).substr(2, 9), // Generoi random ID
+      date: new Date().toISOString().split('T')[0], // Tämän päivän pvm (YYYY-MM-DD)
+    };
+
+    // Lisätään uusi transaktio listan alkuun
+    setTransactions(prev => [transaction, ...prev]);
+  };
+
   return (
     <div className="min-h-screen bg-gray-50/50 p-6 font-sans text-slate-800">
       <div className="max-w-7xl mx-auto space-y-8">
         
-        {/* --- HEADER --- */}
+        {/* Header */}
         <header className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">Smart Finance</h1>
-            <p className="text-slate-500 mt-1">Tervetuloa takaisin. Tässä on taloutesi yleiskatsaus.</p>
+            <p className="text-slate-500 mt-1">Reaaliaikainen talouden seuranta.</p>
           </div>
-          <button className="p-2 bg-white rounded-full shadow-sm hover:shadow transition-all border border-slate-100">
-            <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold">
-              JS
-            </div>
-          </button>
+          
+          <div className="flex gap-3">
+             {/* Lisää tapahtuma -nappi */}
+            <button 
+              onClick={() => setIsModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-full shadow-lg shadow-slate-900/20 hover:bg-slate-800 transition-all font-medium"
+            >
+              <Plus size={18} />
+              <span>Lisää uusi</span>
+            </button>
+            
+            <button className="p-2 bg-white rounded-full shadow-sm hover:shadow transition-all border border-slate-100">
+              <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold">
+                JS
+              </div>
+            </button>
+          </div>
         </header>
 
-        {/* --- KPI CARDS (Ylärivin kortit) --- */}
+        {/* KPI Cards - Nyt dynaamisilla arvoilla! */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <StatCard
-            label="Kokonaissaldo"
-            value={formatCurrency(currentStats.totalBalance)}
+            label="Arvioitu saldo"
+            value={formatCurrency(stats.balance)}
             icon={Wallet}
-            trend={currentStats.balanceChange}
+            trend="+2.4%"
             colorTheme="indigo"
           />
           <StatCard
-            label="Tulot (kk)"
-            value={formatCurrency(currentStats.monthlyIncome)}
+            label="Tulot (yht)"
+            value={formatCurrency(stats.income)}
             icon={ArrowUpCircle}
             colorTheme="emerald"
           />
           <StatCard
-            label="Menot (kk)"
-            value={formatCurrency(currentStats.monthlyExpenses)}
+            label="Menot (yht)"
+            value={formatCurrency(stats.expenses)}
             icon={ArrowDownCircle}
             colorTheme="rose"
           />
         </div>
 
-        {/* --- CHARTS (Graafit) --- */}
+        {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Viivakaavio: Saldon kehitys */}
+          {/* Viivakaavio */}
           <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-            <h3 className="text-lg font-bold text-slate-800 mb-6">Saldon kehitys</h3>
+            <h3 className="text-lg font-bold text-slate-800 mb-6">Saldon kehitys (6kk)</h3>
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={historyData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis 
-                    dataKey="month" 
-                    axisLine={false} 
-                    tickLine={false} 
-                    tick={{ fill: '#94a3b8', fontSize: 12 }} 
-                    dy={10}
-                  />
-                  <YAxis 
-                    axisLine={false} 
-                    tickLine={false} 
-                    tick={{ fill: '#94a3b8', fontSize: 12 }} 
-                    tickFormatter={(value) => `${value / 1000}k€`}
-                  />
-                  <Tooltip 
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                    formatter={(value: number | undefined) => [value !== undefined ? formatCurrency(value) : '', 'Saldo']}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="balance" 
-                    stroke="#6366f1" 
-                    strokeWidth={4} 
-                    dot={{ r: 4, fill: '#6366f1', strokeWidth: 2, stroke: '#fff' }}
-                    activeDot={{ r: 6 }}
-                  />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} tickFormatter={(value) => `${value / 1000}k€`} />
+                  <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} formatter={(value: number | undefined) => [value !== undefined ? formatCurrency(value) : '', 'Saldo']} />
+                  <Line type="monotone" dataKey="balance" stroke="#6366f1" strokeWidth={4} dot={{ r: 4, fill: '#6366f1', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* Piirakkakaavio: Kulutusjakauma */}
+          {/* Piirakkakaavio */}
           <div className="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
             <h3 className="text-lg font-bold text-slate-800 mb-6">Kulutusjakauma</h3>
             <div className="h-[300px] w-full relative">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie
-                    data={expenseCategories as any}
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={5}
-                    dataKey="value"
-                  >
+                  <Pie data={expenseCategories as any} innerRadius={60} outerRadius={100} paddingAngle={5} dataKey="value">
                     {expenseCategories.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
                     ))}
                   </Pie>
-                  <Tooltip 
-                     formatter={(value: number | undefined) => value !== undefined ? formatCurrency(value) : ''}
-                     contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                  />
+                  <Tooltip formatter={(value: number | undefined) => value !== undefined ? formatCurrency(value) : ''} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="mt-4 flex flex-wrap gap-2 justify-center">
-                {expenseCategories.map((cat) => (
-                  <div key={cat.name} className="flex items-center space-x-2 text-xs text-slate-600 bg-slate-50 px-2 py-1 rounded-lg">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }}></span>
-                    <span>{cat.name}</span>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
         </div>
 
-        {/* --- TRANSACTION LIST (Uusi osio) --- */}
-        <div className="grid grid-cols-1">
-            <TransactionList transactions={recentTransactions} />
+        {/* Transaction History Section */}
+        <div className="grid grid-cols-1 pb-10">
+            <TransactionList transactions={transactions} />
         </div>
 
       </div>
+
+      {/* Modal Component */}
+      <AddTransactionModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)}
+        onAdd={handleAddTransaction}
+      />
     </div>
   );
 };
