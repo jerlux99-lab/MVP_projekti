@@ -1,10 +1,10 @@
 // src/App.tsx
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart, Pie, Cell 
 } from 'recharts';
-import { Wallet, ArrowUpCircle, ArrowDownCircle, Plus } from 'lucide-react';
+import { Wallet, ArrowUpCircle, ArrowDownCircle, Plus, RotateCcw } from 'lucide-react'; // HUOM: Lisätty RotateCcw
 
 import { historyData, expenseCategories, recentTransactions, Transaction } from './mockData';
 import { StatCard } from './components/StatCard';
@@ -15,13 +15,32 @@ const formatCurrency = (value: number) =>
   new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' }).format(value);
 
 const App: React.FC = () => {
-  const [transactions, setTransactions] = useState<Transaction[]>(recentTransactions);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  // --- STATE ---
   
-  // UUSI: Tila valitulle kategorialle
+  // 1. DATA: Alustetaan tila suoraan LocalStoragesta
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    const saved = localStorage.getItem('smart-finance-data');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.error("Virhe ladatessa tallennusta", e);
+        return recentTransactions;
+      }
+    }
+    return recentTransactions; 
+  });
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  // LOGIIKKA: Lasketaan KPI-luvut (nämä lasketaan aina KAIKISTA transaktioista)
+  // 2. TALLENNUS: Aina kun 'transactions' muuttuu, tallenna se LocalStorageen
+  useEffect(() => {
+    localStorage.setItem('smart-finance-data', JSON.stringify(transactions));
+  }, [transactions]);
+
+  // --- LOGIC ---
+
   const stats = useMemo(() => {
     const income = transactions
       .filter(t => t.type === 'income')
@@ -37,11 +56,12 @@ const App: React.FC = () => {
     return { balance: currentBalance, income, expenses };
   }, [transactions]);
 
-  // LOGIIKKA: Suodatetaan lista näytettäväksi
   const filteredTransactions = useMemo(() => {
     if (!selectedCategory) return transactions;
     return transactions.filter(t => t.category === selectedCategory);
   }, [transactions, selectedCategory]);
+
+  // --- HANDLERS ---
 
   const handleAddTransaction = (newTx: Omit<Transaction, 'id' | 'date'>) => {
     const transaction: Transaction = {
@@ -56,15 +76,27 @@ const App: React.FC = () => {
     setTransactions(prev => prev.filter(t => t.id !== id));
   };
 
-  // UUSI: Klikkaus piirakkakaavioon
+  // UUSI: Reset-funktio
+  const handleResetData = () => {
+    if (window.confirm("Haluatko varmasti palauttaa sovelluksen alkutilaan? Kaikki lisäämäsi omat tapahtumat poistetaan pysyvästi.")) {
+      // 1. Tyhjennä localStorage
+      localStorage.removeItem('smart-finance-data');
+      // 2. Palauta tila mock-dataksi
+      setTransactions(recentTransactions);
+      // 3. Tyhjennä myös kategoriavalinnat varmuuden vuoksi
+      setSelectedCategory(null);
+    }
+  };
+
   const handlePieClick = (data: any) => {
-    // Jos klikataan samaa, poistetaan valinta. Muuten valitaan uusi.
     if (selectedCategory === data.name) {
       setSelectedCategory(null);
     } else {
       setSelectedCategory(data.name);
     }
   };
+
+  // --- RENDER ---
 
   return (
     <div className="min-h-screen bg-gray-50/50 p-6 font-sans text-slate-800">
@@ -76,6 +108,15 @@ const App: React.FC = () => {
             <p className="text-slate-500 mt-1">Reaaliaikainen talouden seuranta.</p>
           </div>
           <div className="flex gap-3">
+            {/* UUSI: Reset-nappi */}
+            <button 
+              onClick={handleResetData}
+              className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-all border border-transparent hover:border-red-100"
+              title="Palauta alkutilaan"
+            >
+              <RotateCcw size={20} />
+            </button>
+
             <button 
               onClick={() => setIsModalOpen(true)}
               className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-full shadow-lg shadow-slate-900/20 hover:bg-slate-800 transition-all font-medium"
@@ -106,7 +147,7 @@ const App: React.FC = () => {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} dy={10} />
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} tickFormatter={(value) => `${value / 1000}k€`} />
-                  <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} formatter={(value: number | undefined) => value !== undefined ? [formatCurrency(value), 'Saldo'] : ['', 'Saldo']} />
+                  <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} formatter={(value: number | undefined) => [formatCurrency(value ?? 0), 'Saldo']} />
                   <Line type="monotone" dataKey="balance" stroke="#6366f1" strokeWidth={4} dot={{ r: 4, fill: '#6366f1', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
                 </LineChart>
               </ResponsiveContainer>
@@ -124,20 +165,20 @@ const App: React.FC = () => {
                     outerRadius={100} 
                     paddingAngle={5} 
                     dataKey="value"
-                    onClick={handlePieClick} // TÄSSÄ on taika!
-                    className="cursor-pointer outline-none" // Lisää hiiren osoittimen (pointer)
+                    onClick={handlePieClick}
+                    className="cursor-pointer outline-none"
                   >
                     {expenseCategories.map((entry, index) => (
                       <Cell 
                         key={`cell-${index}`} 
                         fill={entry.color} 
-                        stroke={selectedCategory === entry.name ? "#000" : "none"} // Korostetaan valittua mustalla reunalla
+                        stroke={selectedCategory === entry.name ? "#000" : "none"}
                         strokeWidth={2}
                         className="transition-all duration-300 hover:opacity-80"
                       />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value: number | undefined) => value !== undefined ? formatCurrency(value) : ''} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                  <Tooltip formatter={(value: number | undefined) => formatCurrency(value ?? 0)} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -146,10 +187,10 @@ const App: React.FC = () => {
 
         <div className="grid grid-cols-1 pb-10">
             <TransactionList 
-              transactions={filteredTransactions} // Lähetetään suodatettu lista
+              transactions={filteredTransactions} 
               onDelete={handleDeleteTransaction}
-              selectedCategory={selectedCategory} // Lähetetään valintatieto
-              onClearFilter={() => setSelectedCategory(null)} // Reset-funktio
+              selectedCategory={selectedCategory}
+              onClearFilter={() => setSelectedCategory(null)}
             />
         </div>
 
